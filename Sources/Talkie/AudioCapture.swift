@@ -321,7 +321,10 @@ final class AudioCapture: @unchecked Sendable {
         engine.prepare() // resolve the input device/format before we read it
         let prepareMs = ms(started)
 
-        let inputFormat = inputNode.outputFormat(forBus: 0)
+        // The HARDWARE side (`inputFormat`), not `outputFormat`: right after `setDeviceID`
+        // the latter can still carry the default output device's rate (44.1 kHz speakers,
+        // 24 kHz AirPods), and `installTap` raises an uncatchable NSException on a mismatch.
+        let inputFormat = inputNode.inputFormat(forBus: 0)
         guard inputFormat.sampleRate > 0, inputFormat.channelCount > 0 else {
             throw TalkieEngineError.noCompatibleAudioFormat
         }
@@ -427,7 +430,7 @@ final class AudioCapture: @unchecked Sendable {
         // format — e.g. the one `setDeviceID` posts right after the first start — needs
         // no rebuild. Rebuilding anyway re-ran the whole setup on every first start.
         if case .keep = decision, engine.isRunning,
-           let tapInputFormat, engine.inputNode.outputFormat(forBus: 0) == tapInputFormat {
+           let tapInputFormat, engine.inputNode.inputFormat(forBus: 0) == tapInputFormat {
             talkieDebugLog("mic: config change, same device + format, still running — no rebuild")
             return
         }
